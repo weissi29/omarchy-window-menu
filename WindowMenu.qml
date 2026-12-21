@@ -15,7 +15,6 @@ Column {
   property string appName: ""
   property bool floating: false
   property bool pinned: false
-  property bool fullscreen: false
   // The slot (1-10) of the window's workspace on its monitor, 0 when it sits
   // on a special workspace.
   property int workspaceSlot: 0
@@ -64,8 +63,8 @@ Column {
 
   PopupMenuRow {
     id: fullscreenRow
+    // No tick: a workspace with a fullscreen window gets no menu.
     text: menu.t("menu.fullscreen")
-    checked: menu.fullscreen
     onTriggered: menu.chosen("fullscreen", 0)
   }
 

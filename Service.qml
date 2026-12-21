@@ -8,7 +8,8 @@ import qs.Commons as Commons
 import qs.Ui
 
 // Window Menu: a right click on a window's border opens a menu at the pointer
-// to close, float, fullscreen, pin or move that window.
+// to close, float, fullscreen, keep on all workspaces (Hyprland's pin) or move
+// that window.
 //
 // The service owns its Hyprland bind. On start, and after every Hyprland
 // config reload, it loads window-menu.lua into Hyprland with `hyprctl eval`;
@@ -22,13 +23,16 @@ import qs.Ui
 //
 // x and y are the pointer on that monitor, in logical pixels. The menu acts on
 // the window by address, so a change of focus meanwhile does not redirect it,
-// and it closes on Escape, on a click anywhere else, after an action, and when
-// its window closes. When the plugin is disabled or the shell reloads its
-// plugins, the service removes the bind again.
+// and it closes on Escape, on a click anywhere else, after an action, when its
+// window closes or changes workspace, and when the shown workspace changes.
+// When the plugin is disabled or the shell reloads its plugins, the service
+// removes the bind again.
 Item {
   id: root
 
   readonly property string eventName: "io.github.weissi29.window-menu"
+  // The global table window-menu.lua keeps its state in.
+  readonly property string luaNamespace: "io_github_weissi29_window_menu"
   // Tells this instance's bind apart from one a newer instance installs
   // while this one is being torn down.
   readonly property string owner: Date.now() + "-" + Math.floor(Math.random() * 1e9)
@@ -48,9 +52,12 @@ Item {
   property int monitorWorkspaceId: 0
   property string appClass: ""
   property string title: ""
+  // The size a tiled window pops out to, set for the menu's monitor in open().
+  property int popOutWidth: 1300
+  property int popOutHeight: 900
 
-  readonly property var entry: appClass ? DesktopEntries.heuristicLookup(appClass) : null
-  readonly property string appName: entry && entry.name ? entry.name : shortName(appClass)
+  // The menu's header: the window's title, or the app's name when it has none.
+  readonly property string header: root.title ? root.title : root.appName(root.appClass)
 
   // --------------------------------------------------------------- the bind
 
@@ -61,7 +68,7 @@ Item {
   // Uses what install left in Hyprland, not the file: `omarchy plugin remove`
   // deletes the plugin folder right after disabling it.
   function uninstallCode() {
-    return "local m = rawget(_G, \"io_github_weissi29_window_menu\"); if m and m.uninstall then m.uninstall(\"" + root.owner + "\") end"
+    return "local m = rawget(_G, \"" + root.luaNamespace + "\"); if m and m.uninstall then m.uninstall(\"" + root.owner + "\") end"
   }
 
   property bool installPending: false
@@ -107,6 +114,12 @@ Item {
     return parts[parts.length - 1] || ""
   }
 
+  function appName(id) {
+    if (!id) return ""
+    var entry = DesktopEntries.heuristicLookup(id)
+    return entry && entry.name ? entry.name : root.shortName(id)
+  }
+
   // Slot 1-10 of a workspace on its monitor's block of ten (see Omarchy's
   // default/hypr/monitor-workspaces.lua), 0 for a special workspace.
   function slotOf(id) { return id > 0 ? (id - 1) % 10 + 1 : 0 }
@@ -130,6 +143,9 @@ Item {
     root.monitorWorkspaceId = parseInt(fields[8]) || 0
     root.appClass = String(fields[9] || "").slice(0, 256)
     root.title = fields.slice(10).join("|").slice(0, 512)
+    // Omarchy's pop-out size, shrunk to fit a small screen.
+    root.popOutWidth = Math.min(1300, Math.floor(screen.width * 0.85))
+    root.popOutHeight = Math.min(900, Math.floor(screen.height * 0.85))
     menuWindow.screen = screen
     root.menuOpen = true
   }
@@ -140,10 +156,11 @@ Item {
 
   // A tiled window that starts floating keeps its tile size and lands wherever the
   // tile was, often over the bar. Pop it out like Omarchy's own Super+O does
-  // (omarchy-hyprland-window-pop): 1300x900, centered, on top.
+  // (omarchy-hyprland-window-pop): 1300x900, or 85% of a smaller screen,
+  // centered, on top.
   function popOut(window) {
     Hyprland.dispatch("hl.dsp.window.float({ action = \"enable\", " + window + " })")
-    Hyprland.dispatch("hl.dsp.window.resize({ x = 1300, y = 900, " + window + " })")
+    Hyprland.dispatch("hl.dsp.window.resize({ x = " + root.popOutWidth + ", y = " + root.popOutHeight + ", " + window + " })")
     Hyprland.dispatch("hl.dsp.window.center({ " + window + " })")
     Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", " + window + " })")
   }
@@ -189,11 +206,21 @@ Item {
       } else if (event.name === "configreloaded") {
         // A reload starts a fresh Lua state without the bind.
         root.installBind()
-      } else if (event.name === "closewindow" && root.menuOpen) {
-        // A window closed some other way takes its menu along.
-        if ("0x" + String(event.data).replace(/^0x/, "") === root.address) root.close()
+      } else if (!root.menuOpen) {
+        return
+      } else if (event.name === "workspacev2" || event.name === "activespecialv2") {
+        // The menu belongs to what was on screen when it opened.
+        root.close()
+      } else if (event.name === "closewindow" || event.name === "movewindowv2") {
+        // A window closed or moved away some other way takes its menu along.
+        if (root.addressIn(event.data) === root.address) root.close()
       }
     }
+  }
+
+  // The window address at the start of an event's data, as "0x...".
+  function addressIn(data) {
+    return "0x" + String(data).split(",")[0].replace(/^0x/, "")
   }
 
   PanelWindow {
@@ -237,6 +264,8 @@ Item {
       color: Commons.Color.popups.background
       borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
       padding: Style.spacing.sm
+      opacity: root.menuOpen ? 1 : 0
+      Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
       // Clicks inside the menu stay in the menu.
       MouseArea {
@@ -250,10 +279,9 @@ Item {
         y: menu.contentTopInset
         width: menu.width - menu.contentLeftInset - menu.contentRightInset
         strings: catalog
-        appName: root.title || root.appName
+        appName: root.header
         floating: root.floating
         pinned: root.pinned
-        fullscreen: false
         workspaceSlot: root.slotOf(root.workspaceId)
         onChosen: function(action, slot) { root.act(action, slot) }
       }
