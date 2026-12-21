@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "weissi29",
   "license": "MIT",
-  "description": "Right click a window's border to open a menu at the pointer: close, float, fullscreen, pin to all workspaces, or move the window to workspace 1-9.",
+  "description": "Right click a window's border for a menu: close, float, fullscreen, keep on all workspaces, or move to a workspace.",
   "kinds": ["service"],
   "entryPoints": { "service": "Service.qml" }
 }
