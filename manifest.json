@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.weissi29.window-menu",
+  "name": "Window Menu",
+  "version": "1.0.0",
+  "author": "weissi29",
+  "license": "MIT",
+  "description": "Right click a window's border to open a menu at the pointer: close, float, fullscreen, pin to all workspaces, or move the window to workspace 1-9.",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}
