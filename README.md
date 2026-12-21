@@ -7,7 +7,7 @@ Right click a window's border for a menu that acts on exactly that window, witho
 The menu opens at the pointer and offers:
 
 - **Close**
-- **Float**, or tile again (a tiled window pops out to 1300x900, centered, like Omarchy's own pop-out)
+- **Float**, or tile again (a tiled window pops out to up to 1300x900, centered, like Omarchy's own pop-out)
 - **Fullscreen**
 - **On all workspaces**
 - **Move to workspace** 1 to 9, without following the window
