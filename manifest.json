@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.weissi29.window-menu",
   "name": "Window Menu",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "weissi29",
   "license": "MIT",
   "description": "Right click a window's border for a menu: close, float, fullscreen, keep on all workspaces, move to a monitor, a workspace or the scratchpad, or run your own actions.",
