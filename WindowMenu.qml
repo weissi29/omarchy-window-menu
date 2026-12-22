@@ -18,6 +18,7 @@ Column {
   // The slot (1-10) of the window's workspace on its monitor, 0 when it sits
   // on a special workspace.
   property int workspaceSlot: 0
+  property bool inScratchpad: false
   readonly property int slots: 9
 
   // Wide enough for the longest row in the current language.
@@ -99,24 +100,39 @@ Column {
     width: parent.width
     spacing: Style.spacing.xxs
 
+    // The numbers, and the scratchpad after them.
     Repeater {
-      model: menu.slots
+      model: menu.slots + 1
 
       delegate: Rectangle {
         id: cell
         required property int index
         readonly property int slot: index + 1
-        readonly property bool current: slot === menu.workspaceSlot
+        readonly property bool scratchpad: index === menu.slots
+        readonly property bool current: scratchpad ? menu.inScratchpad : slot === menu.workspaceSlot
 
-        width: (numbers.width - numbers.spacing * (menu.slots - 1)) / menu.slots
+        width: (numbers.width - numbers.spacing * menu.slots) / (menu.slots + 1)
         height: Style.spacing.popupRowHeight
         radius: Style.cornerRadius
         color: cellMouse.containsMouse ? Style.hoverFill : "transparent"
         border.width: cell.current ? Style.normalBorderWidth : 0
         border.color: Commons.Color.accent
 
+        OpticalGlyph {
+          anchors.centerIn: parent
+          visible: cell.scratchpad
+          width: Style.bar.iconCanvas
+          height: Style.bar.iconCanvas
+          text: "\u{F17F2}"
+          fontFamily: Style.font.family
+          fontSize: Style.font.body
+          paintedSize: Style.bar.iconSize
+          color: cell.current ? Commons.Color.accent : Commons.Color.popups.text
+        }
+
         Text {
           anchors.centerIn: parent
+          visible: !cell.scratchpad
           textFormat: Text.PlainText
           text: Commons.I18n.formatNumber(cell.slot)
           color: cell.current ? Commons.Color.accent : Commons.Color.popups.text
@@ -132,7 +148,7 @@ Column {
           // Moving a window onto the workspace it is on does nothing.
           enabled: !cell.current
           cursorShape: Qt.PointingHandCursor
-          onClicked: menu.chosen("move", cell.slot)
+          onClicked: cell.scratchpad ? menu.chosen("scratchpad", 0) : menu.chosen("move", cell.slot)
         }
       }
     }

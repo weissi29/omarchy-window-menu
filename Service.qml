@@ -125,6 +125,19 @@ Item {
   function slotOf(id) { return id > 0 ? (id - 1) % 10 + 1 : 0 }
   function blockOf(id) { return id > 0 ? Math.floor((id - 1) / 10) : -1 }
 
+  // Whether the window is in Omarchy's scratchpad on Super+S. The bind reports
+  // every special workspace as 0, so this asks for the workspace by name.
+  function inScratchpad(address) {
+    var workspaces = Hyprland.workspaces.values
+    for (var i = 0; i < workspaces.length; i++) {
+      if (workspaces[i].name !== "special:scratchpad") continue
+      var windows = workspaces[i].toplevels.values
+      for (var j = 0; j < windows.length; j++)
+        if ("0x" + windows[j].address === address) return true
+    }
+    return false
+  }
+
   function open(fields) {
     var address = String(fields[1] || "")
     if (!/^0x[0-9a-f]+$/i.test(address)) return
@@ -193,6 +206,10 @@ Item {
       if (block < 0) block = Math.max(0, root.blockOf(root.monitorWorkspaceId))
       var id = block * 10 + Math.max(1, Math.min(10, parseInt(slot) || 1))
       Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + id + "\", follow = false, " + window + " })")
+    } else if (action === "scratchpad") {
+      // A pinned window shows on every workspace, so it would not go away.
+      if (root.pinned) Hyprland.dispatch("hl.dsp.window.pin({ " + window + " })")
+      Hyprland.dispatch("hl.dsp.window.move({ workspace = \"special:scratchpad\", follow = false, " + window + " })")
     }
   }
 
@@ -283,6 +300,7 @@ Item {
         floating: root.floating
         pinned: root.pinned
         workspaceSlot: root.slotOf(root.workspaceId)
+        inScratchpad: root.inScratchpad(root.address)
         onChosen: function(action, slot) { root.act(action, slot) }
       }
     }

@@ -10,7 +10,7 @@ The menu opens at the pointer and offers:
 - **Float**, or tile again (a tiled window pops out to up to 1300x900, centered, like Omarchy's own pop-out)
 - **Fullscreen**
 - **On all workspaces**
-- **Move to workspace** 1 to 9, without following the window
+- **Move to workspace** 1 to 9 or, with the last icon in the row, to the scratchpad (Super+S), without following the window
 
 It follows the Omarchy theme and language and closes on Escape or a click anywhere else.
 
