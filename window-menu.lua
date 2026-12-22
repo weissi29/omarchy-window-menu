@@ -212,6 +212,8 @@ function M.click()
     window.pinned and 1 or 0,
     (ws and ws.id) or 0,
     (active and active.id) or 0,
+    window.pid or 0,
+    (((ws and ws.name) or ""):gsub("[|\r\n]", " ")),
     ((window.class or ""):gsub("[|\r\n]", " ")),
     ((window.title or ""):gsub("[\r\n]", " ")),
   }

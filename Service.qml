@@ -6,10 +6,11 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Actions.js" as Actions
 
 // Window Menu: a right click on a window's border opens a menu at the pointer
 // to close, float, fullscreen, keep on all workspaces (Hyprland's pin) or move
-// that window.
+// that window, or to run one of the user's own actions on it.
 //
 // The service owns its Hyprland bind. On start, and after every Hyprland
 // config reload, it loads window-menu.lua into Hyprland with `hyprctl eval`;
@@ -19,7 +20,7 @@ import qs.Ui
 //
 //   custom>>io.github.weissi29.window-menu|<address>|<monitor>|<x>|<y>|
 //           <floating>|<pinned>|<workspace id>|<monitor's workspace id>|
-//           <class>|<title>
+//           <pid>|<workspace name>|<class>|<title>
 //
 // x and y are the pointer on that monitor, in logical pixels. The menu acts on
 // the window by address, so a change of focus meanwhile does not redirect it,
@@ -50,6 +51,8 @@ Item {
   property bool pinned: false
   property int workspaceId: 0
   property int monitorWorkspaceId: 0
+  property string pid: ""
+  property string workspaceName: ""
   property string appClass: ""
   property string title: ""
   // The size a tiled window pops out to, set for the menu's monitor in open().
@@ -106,6 +109,44 @@ Item {
 
   Component.onDestruction: Quickshell.execDetached(["hyprctl", "eval", root.uninstallCode()])
 
+  // --------------------------------------------------------------- the user's actions
+
+  readonly property string actionsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config")
+    + "/omarchy/extensions/window-menu.jsonc"
+  property var userMenu: Actions.parse("")
+  property var otherScreens: []
+
+  // Read each time the menu opens, so an edit counts from the next click on.
+  FileView {
+    id: actionsFile
+    path: root.actionsPath
+    preload: false
+    blockAllReads: true
+    printErrors: false
+  }
+
+  function readActions() {
+    actionsFile.reload()
+    root.userMenu = Actions.forApp(Actions.parse(actionsFile.text()), root.appClass)
+    if (root.userMenu.error) console.warn("window-menu: " + root.actionsPath + ": " + root.userMenu.error)
+  }
+
+  // The window goes to the command as environment variables, never as part of
+  // the command line: a page chooses its window's title.
+  function runAction(command) {
+    Quickshell.execDetached({
+      command: ["env", "-u", "MALLOC_CONF", "bash", "-lc", command],
+      environment: {
+        WINDOW_ADDRESS: root.address,
+        WINDOW_PID: root.pid,
+        WINDOW_CLASS: root.appClass,
+        WINDOW_TITLE: root.title,
+        WINDOW_WORKSPACE: root.workspaceName,
+        WINDOW_MONITOR: root.monitorName
+      }
+    })
+  }
+
   // --------------------------------------------------------------- the menu
 
   // "org.gnome.Nautilus" -> "Nautilus", "com.mitchellh.ghostty" -> "ghostty".
@@ -154,8 +195,12 @@ Item {
     root.pinned = fields[6] === "1"
     root.workspaceId = parseInt(fields[7]) || 0
     root.monitorWorkspaceId = parseInt(fields[8]) || 0
-    root.appClass = String(fields[9] || "").slice(0, 256)
-    root.title = fields.slice(10).join("|").slice(0, 512)
+    root.pid = String(parseInt(fields[9]) || "")
+    root.workspaceName = String(fields[10] || "")
+    root.appClass = String(fields[11] || "").slice(0, 256)
+    root.title = fields.slice(12).join("|").slice(0, 512)
+    root.otherScreens = Actions.otherScreens(Quickshell.screens, screen)
+    root.readActions()
     // Omarchy's pop-out size, shrunk to fit a small screen.
     root.popOutWidth = Math.min(1300, Math.floor(screen.width * 0.85))
     root.popOutHeight = Math.min(900, Math.floor(screen.height * 0.85))
@@ -178,7 +223,7 @@ Item {
     Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", " + window + " })")
   }
 
-  function act(action, slot) {
+  function act(action, argument) {
     var address = root.address
     root.close()
     // The address was checked against ^0x[0-9a-f]+$ in open().
@@ -204,12 +249,19 @@ Item {
     } else if (action === "move") {
       var block = root.blockOf(root.workspaceId)
       if (block < 0) block = Math.max(0, root.blockOf(root.monitorWorkspaceId))
-      var id = block * 10 + Math.max(1, Math.min(10, parseInt(slot) || 1))
+      var id = block * 10 + Math.max(1, Math.min(10, parseInt(argument) || 1))
       Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + id + "\", follow = false, " + window + " })")
     } else if (action === "scratchpad") {
       // A pinned window shows on every workspace, so it would not go away.
       if (root.pinned) Hyprland.dispatch("hl.dsp.window.pin({ " + window + " })")
       Hyprland.dispatch("hl.dsp.window.move({ workspace = \"special:scratchpad\", follow = false, " + window + " })")
+    } else if (action === "monitor") {
+      // Onto the workspace that monitor shows. Actions.otherScreens checked the name.
+      Hyprland.dispatch("hl.dsp.window.move({ monitor = \"" + argument + "\", follow = false, " + window + " })")
+    } else if (action === "run") {
+      root.runAction(argument)
+    } else if (action === "edit") {
+      Quickshell.execDetached(["omarchy-launch-editor", root.actionsPath])
     }
   }
 
@@ -301,7 +353,11 @@ Item {
         pinned: root.pinned
         workspaceSlot: root.slotOf(root.workspaceId)
         inScratchpad: root.inScratchpad(root.address)
-        onChosen: function(action, slot) { root.act(action, slot) }
+        monitors: root.otherScreens
+        actions: root.userMenu.actions
+        hidden: root.userMenu.hidden
+        actionsBroken: root.userMenu.error !== ""
+        onChosen: function(action, argument) { root.act(action, argument) }
       }
     }
   }

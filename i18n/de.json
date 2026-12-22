@@ -3,5 +3,12 @@
   "menu.float": "Schweben",
   "menu.fullscreen": "Vollbild",
   "menu.pin": "Auf allen Arbeitsbereichen",
-  "menu.moveTo": "Auf Arbeitsbereich verschieben"
+  "menu.monitor.left": "Auf linken Monitor verschieben",
+  "menu.monitor.right": "Auf rechten Monitor verschieben",
+  "menu.monitor.above": "Auf oberen Monitor verschieben",
+  "menu.monitor.below": "Auf unteren Monitor verschieben",
+  "menu.monitor.named": "Auf Monitor %1 verschieben",
+  "menu.scratchpad": "Ins Scratchpad verschieben",
+  "menu.moveTo": "Auf Arbeitsbereich verschieben",
+  "menu.actionsBroken": "window-menu.jsonc korrigieren"
 }

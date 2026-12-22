@@ -3,5 +3,12 @@
   "menu.float": "Float",
   "menu.fullscreen": "Fullscreen",
   "menu.pin": "On all workspaces",
-  "menu.moveTo": "Move to workspace"
+  "menu.monitor.left": "Move to left monitor",
+  "menu.monitor.right": "Move to right monitor",
+  "menu.monitor.above": "Move to upper monitor",
+  "menu.monitor.below": "Move to lower monitor",
+  "menu.monitor.named": "Move to monitor %1",
+  "menu.scratchpad": "Move to scratchpad",
+  "menu.moveTo": "Move to workspace",
+  "menu.actionsBroken": "Fix window-menu.jsonc"
 }

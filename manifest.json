@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "weissi29",
   "license": "MIT",
-  "description": "Right click a window's border for a menu: close, float, fullscreen, keep on all workspaces, or move to a workspace.",
+  "description": "Right click a window's border for a menu: close, float, fullscreen, keep on all workspaces, move to a monitor, a workspace or the scratchpad, or run your own actions.",
   "kinds": ["service"],
   "entryPoints": { "service": "Service.qml" }
 }
